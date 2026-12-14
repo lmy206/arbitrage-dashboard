@@ -16,6 +16,35 @@ function Write-MonitorLog {
   Add-Content -LiteralPath $monitorPath -Value $line -Encoding UTF8
 }
 
+function Sync-PublisherStatic {
+  $publisherRoot = Join-Path (Split-Path $projectRoot -Parent) "arbitrage-dashboard-publisher"
+  $statusPath = Join-Path $publisherRoot ".runtime\cloud-publish-status.json"
+  $sourceRoot = Join-Path $publisherRoot "dist\client"
+  $sourceIndex = Join-Path $sourceRoot "index.html"
+  if (-not (Test-Path -LiteralPath $statusPath) -or -not (Test-Path -LiteralPath $sourceIndex)) {
+    return
+  }
+  try {
+    $status = Get-Content -LiteralPath $statusPath -Raw -Encoding UTF8 | ConvertFrom-Json
+  } catch {
+    return
+  }
+  if ($status.status -ne "success") {
+    return
+  }
+  $targetRoot = Join-Path $projectRoot "dist\client"
+  $targetIndex = Join-Path $targetRoot "index.html"
+  if ((Test-Path -LiteralPath $targetIndex) -and
+      ((Get-Item -LiteralPath $targetIndex).LastWriteTimeUtc -ge (Get-Item -LiteralPath $sourceIndex).LastWriteTimeUtc)) {
+    return
+  }
+  New-Item -ItemType Directory -Path $targetRoot -Force | Out-Null
+  Get-ChildItem -LiteralPath $sourceRoot -Force | ForEach-Object {
+    Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $targetRoot $_.Name) -Recurse -Force
+  }
+  Write-MonitorLog ("Synced published static dashboard ({0}) from publisher dist." -f $status.dataDate)
+}
+
 function Get-DashboardListener {
   return Get-NetTCPConnection `
     -LocalPort $Port `
@@ -57,6 +86,8 @@ function Stop-StalledDashboard {
   Start-Sleep -Seconds 2
   return $true
 }
+
+Sync-PublisherStatic
 
 $npmCommand = Get-Command npm.cmd -ErrorAction SilentlyContinue
 if (-not $npmCommand) {
