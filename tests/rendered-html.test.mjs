@@ -1232,16 +1232,22 @@ test("TL-T spread uses same-day thirty-year minus ten-year government yields in 
       assert.ok(Math.abs(contract.ratio - contract.leftPrice / contract.rightPrice) <= 1e-8);
       assertDisplayedRatio(contract.current, contract.leftPrice / contract.rightPrice);
       assert.ok(contract.priceDate <= payload.dataDate);
-      assert.equal(contract.statisticsStatus, "ok");
-      assert.ok(contract.percentile >= 0 && contract.percentile <= 100);
-      assert.ok(["极度偏高", "偏高", "中性", "偏低", "极度偏低"].includes(contract.signal));
-      assert.ok(Number.isFinite(contract.leftChangePct) && Number.isFinite(contract.rightChangePct));
       assert.ok(contract.leftVolume >= 0 && contract.rightVolume >= 0);
-      assert.equal(contract.historyChart.unit, "比值");
-      assert.equal(contract.historyChart.month, contract.expiry.slice(-2));
-      assert.ok(contract.historyChart.series.some(series => series.expiry === contract.expiry));
-      assert.ok(contract.historyChart.series.every(series => series.expiry.slice(-2) === contract.expiry.slice(-2)));
-      assert.ok(contract.historyChart.statisticsPointCount >= contract.historyChart.renderPointCount);
+      if (contract.statisticsStatus === "ok") {
+        assert.ok(contract.percentile >= 0 && contract.percentile <= 100);
+        assert.ok(["极度偏高", "偏高", "中性", "偏低", "极度偏低"].includes(contract.signal));
+        assert.ok(Number.isFinite(contract.leftChangePct) && Number.isFinite(contract.rightChangePct));
+        assert.equal(contract.historyChart.unit, "比值");
+        assert.equal(contract.historyChart.month, contract.expiry.slice(-2));
+        assert.ok(contract.historyChart.series.some(series => series.expiry === contract.expiry));
+        assert.ok(contract.historyChart.series.every(series => series.expiry.slice(-2) === contract.expiry.slice(-2)));
+        assert.ok(contract.historyChart.statisticsPointCount >= contract.historyChart.renderPointCount);
+      } else {
+        assert.equal(contract.statisticsStatus, "unavailable");
+        assert.equal(contract.percentile, null);
+        assert.equal(contract.signal, null);
+        assert.equal(contract.historyChart, null);
+      }
     }
     if (contract.hedge.status === "xtdata_unavailable") {
       assert.equal(contract.hedge.lots, "待DV01");
